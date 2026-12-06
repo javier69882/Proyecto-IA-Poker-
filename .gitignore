@@ -1,6 +1,6 @@
 
 # Checkpoints pesados de entrenamiento (solo local)
-models/nfsp/*.pt
+models/nfsp/*_ckpt.pt
 
 # Cache de Python
 __pycache__/

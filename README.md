@@ -1,10 +1,10 @@
 # Poker IA: Agentes Competitivos en Entornos de Información Imperfecta
 
-Evaluación comparativa de modelos dinámicos de aprendizaje por refuerzo (**NFSP**) frente a sistemas puramente estadísticos (**Monte Carlo + Valor Esperado**) en **Poker Texas Hold'em** utilizando el framework **RLCard** y **PyTorch**.
+Evaluación comparativa de modelos dinámicos de aprendizaje por refuerzo (**NFSP** y **NFSP Adaptativo**) frente a sistemas puramente estadísticos (**Monte Carlo + Valor Esperado**) en **Poker Texas Hold'em (No-Limit)** utilizando el framework **RLCard** y **PyTorch**.
 
 **Integrantes:**
 
-* **Javier Argomedo** — Investigación y desarrollo del Agente Dinámico (RL / NFSP)
+* **Javier Argomedo** — Investigación y desarrollo del Agente Dinámico (RL / NFSP y NFSP Adaptativo)
 * **Diego Arriagada** — Desarrollo matemático del Agente Estadístico (Monte Carlo / EV)
 * **Víctor Galaz** — Entorno Python, integración de Framework y métricas de desempeño
 
@@ -73,39 +73,44 @@ Fuerza la reinstalación de PyTorch con soporte CUDA:
 ## 4. Estructura de carpetas y archivos
 
 ```text
-poker-ia/
-├── README.md                  # Guía de instalación, arquitectura y uso del proyecto
-├── requirements.txt           # Librerías necesarias (PyTorch + CUDA, RLCard, Treys, etc.)
-├── config.py                  # Configuración global (variante de póker, GPU/CPU, episodios)
-├── src/                       # Código fuente modular del proyecto
-│   ├── __init__.py            # Permite importar 'src' como paquete de Python
-│   ├── env_setup.py           # Crea y configura el entorno de Texas Hold'em en RLCard
-│   ├── agents/                # Implementación de los agentes jugadores
+Proyecto-IA-Poker-/
+├── README.md                      # Guía de instalación, arquitectura y comandos del proyecto
+├── requirements.txt               # Librerías necesarias (PyTorch + CUDA, RLCard, Treys, etc.)
+├── config.py                      # Configuración global (variante de póker, GPU/CPU, hiperparámetros)
+├── src/                           # Código fuente modular del proyecto
+│   ├── __init__.py                # Permite importar 'src' como paquete de Python
+│   ├── env_setup.py               # Crea y configura el entorno de Texas Hold'em en RLCard
+│   ├── agents/                    # Implementación de los agentes jugadores
 │   │   ├── __init__.py
-│   │   ├── monte_carlo.py     # Agente 1: Simulación Monte Carlo y Valor Esperado (EV)
-│   │   └── nfsp_agent.py      # Agente 2: Configuración, guardado y carga del modelo NFSP
-│   └── utils/                 # Utilidades transversales
+│   │   ├── monte_carlo.py         # Agente 1: Simulación Monte Carlo y Valor Esperado (EV)
+│   │   ├── nfsp_agent.py          # Agente 2: NFSP con estado enriquecido (116 features), guardado y carga
+│   │   └── adaptive_nfsp.py       # Agente 2B: Wrapper NFSP con memoria promedio del rival
+│   └── utils/                     # Utilidades transversales
 │       ├── __init__.py
-│       └── metrics.py         # Cálculo de winrate, BB/100 y guardado de logs en CSV
-├── scripts/                   # Scripts ejecutables ordenados según las iteraciones
-│   ├── 01_test_env.py         # Iteración 1: Prueba rápida del simulador base
-│   ├── 02_test_mc.py          # Iteración 2: Prueba del Agente Monte Carlo vs rival aleatorio
-│   ├── 03_train_nfsp.py       # Iteración 3: Entrenamiento self-play del Agente NFSP
-│   └── 04_tournament.py       # Iteración 4: Torneo NFSP vs Monte Carlo y generación de gráficos
+│       └── metrics.py             # Cálculo de winrate, BB/100, logs CSV y gráficos
+├── scripts/                       # Scripts ejecutables ordenados por iteración
+│   ├── 01_test_env.py             # Iteración 1: Prueba rápida del simulador base
+│   ├── 02_test_mc.py              # Iteración 2: Prueba del Agente Monte Carlo vs rival aleatorio
+│   ├── 03_train_nfsp.py           # Iteración 3: Entrenamiento self-play del Agente NFSP
+│   ├── 04_tournament.py           # Iteración 4: Torneo NFSP vs Monte Carlo y generación de gráficos
+│   └── 05_compare_adaptive.py     # Iteración 5: Torneo H2H NFSP Adaptativo vs NFSP Puro
 ├── models/
-│   └── nfsp/                  # Pesos entrenados (.pt) del modelo NFSP (excluidos en .gitignore)
+│   └── nfsp/
+│       ├── nfsp_best_deploy.pt    # Modelo liviano (mejor evaluación) — incluido en el repositorio
+│       ├── nfsp_latest_deploy.pt  # Modelo liviano (último checkpoint) — incluido en el repositorio
+│       └── *_ckpt.pt              # Checkpoints completos con buffers (excluidos en .gitignore)
 └── results/
-    ├── logs/                  # Historiales numéricos (.csv) de entrenamiento y torneos
-    └── plots/                 # Gráficos de curvas de aprendizaje y resultados finales
+    ├── logs/                      # Historiales numéricos (.csv) de entrenamiento y torneos
+    └── plots/                     # Gráficos de curvas de aprendizaje y comparativas H2H
 ```
 
 ---
 
-## 5. Flujo de ejecución por iteración
+## 5. Flujo de ejecución de comandos
 
 Ejecuta siempre los scripts desde la **carpeta raíz** del proyecto usando el flag `-m` para evitar errores de importación de módulos.
 
-*(Usa `python` en Windows o `python3` en WSL/Ubuntu)*
+*(Usa `python` en Windows o `python3` en WSL/Ubuntu).*
 
 1. **Iteración 1 — Probar el simulador base:**
    ```bash
@@ -119,66 +124,130 @@ Ejecuta siempre los scripts desde la **carpeta raíz** del proyecto usando el fl
    ```bash
    python3 -m scripts.03_train_nfsp
    ```
-4. **Iteración 4 — Ejecutar torneo comparativo y generar gráficos:**
+4. **Iteración 4 — Ejecutar torneo comparativo principal (NFSP vs Monte Carlo):**
    ```bash
    python3 -m scripts.04_tournament
+   ```
+5. **Iteración 5 — Ejecutar torneo de prueba H2H (NFSP Adaptativo vs NFSP Puro):**
+   ```bash
+   python3 -m scripts.05_compare_adaptive --model latest --hands 20000
    ```
 
 ---
 
-## 6. Entrenamiento, Pausa Segura e Integración del Agente NFSP
+## 6. Entrenamiento, Pausa Segura y Modelos Livianos
 
 ### Entrenar, pausar sin perder progreso y reanudar
 
-El entrenamiento se ejecuta en modo **Self-Play** (dos agentes NFSP compitiendo entre sí) desde la raíz del proyecto:
+El entrenamiento se ejecuta en modo **Self-Play** (dos agentes NFSP compitiendo entre sí) con evaluación periódica en una mesa separada frente a un rival aleatorio:
 
 * **Iniciar entrenamiento desde cero:**
   ```bash
   python3 -m scripts.03_train_nfsp
   ```
+* **Entrenar con un límite específico de episodios:**
+  ```bash
+  python3 -m scripts.03_train_nfsp --episodes 1000000
+  ```
 * **Pausar de forma segura (en el próximo checkpoint):**
-  Presiona **`Ctrl + C` una sola vez**. El entrenamiento **no se cortará bruscamente**; terminará de llegar al próximo punto de checkpoint/evaluación, guardará los pesos, los buffers, el CSV y el gráfico, y luego se cerrará limpiamente sin perder ningún episodio. *(Si necesitas forzar la salida inmediata, presiona `Ctrl + C` una segunda vez).*
+  Presiona **`Ctrl + C` una sola vez**. El script activará una pausa programada, completará el ciclo hasta el próximo checkpoint, guardará los pesos, los buffers, el CSV y el gráfico, y se cerrará limpiamente. *(Presiona `Ctrl + C` una segunda vez solo si necesitas forzar una salida inmediata).*
 * **Reanudar exactamente donde quedó:**
   ```bash
   python3 -m scripts.03_train_nfsp --resume
   ```
 
-### Obtener el modelo entrenado (importante para el equipo)
+### Modelos livianos incluidos en el repositorio (listos para usar)
 
-Todos los archivos `models/nfsp/*.pt` están excluidos en **`.gitignore`** para no sobrecargar el repositorio, por lo que **el modelo no se descarga al hacer `git clone` o `git pull`**.
+Las versiones livianas de despliegue (**solo pesos de la red neuronal**, sin los buffers de memoria de entrenamiento) están subidas directamente al repositorio en `models/nfsp/`, por lo que **todo el equipo puede utilizarlas de inmediato tras hacer `git clone` o `git pull`**:
 
-Para usar el Agente NFSP en el torneo o en pruebas locales:
-1. **Pedir el archivo `nfsp_best_deploy.pt` directamente a Javier** (es la versión liviana de solo pesos, ~5–10 MB, lista para correr en CPU o GPU).
-2. Pegar el archivo recibido dentro de la carpeta:
-   ```text
-   models/nfsp/nfsp_best_deploy.pt
-   ```
+* **`models/nfsp/nfsp_latest_deploy.pt`:** Última versión entrenada (mayor cantidad de manos de *self-play* acumuladas).
+* **`models/nfsp/nfsp_best_deploy.pt`:** Versión que obtuvo el pico más alto durante las evaluaciones periódicas.
 
-### Cómo importar y usar el agente NFSP en tu código
+*(Nota: únicamente los checkpoints pesados `*_ckpt.pt` que guardan las memorias para reanudar entrenamiento se mantienen excluidos en `.gitignore`).*
 
-El modelo ya viene encapsulado para conectarse directamente al entorno de RLCard (detecta GPU o CPU de forma automática):
+---
+
+## 7. Torneo de prueba H2H: NFSP Adaptativo vs NFSP Puro
+
+El script `scripts/05_compare_adaptive.py` permite evaluar si la capa de memoria promedio del rival mejora o mantiene el desempeño frente al modelo NFSP base.
+
+### ¿Cómo funciona el enfrentamiento?
+
+* **Asientos balanceados (50/50):** El total de manos se divide en dos rondas iguales. En la Ronda 1 el agente adaptativo juega en el **Asiento 0** y en la Ronda 2 cambia al **Asiento 1**, eliminando cualquier sesgo por posición de ciegas (Small Blind / Big Blind).
+* **Reinicio de memoria entre rondas:** Al cambiar de asiento se llama automáticamente a `reset_memory()` para que cada ronda comience sin sesgo previo.
+* **Evaluación estadística:** Calcula el rendimiento en **BB/100** con su **Intervalo de Confianza al 95%** y **valor $p$** para determinar si la diferencia es estadísticamente significativa o un empate técnico dentro del margen de azar.
+* **Diagnóstico completo:** Imprime en consola la distribución porcentual de acciones (`Fold`, `Check/Call`, `½ Pozo`, `Pozo`, `All-in`), el perfil detectado del rival y guarda el gráfico de convergencia en `results/plots/puro_vs_adaptativo.png`.
+
+### Comandos del torneo de prueba
+
+* **Ejecución estándar (20,000 manos en CPU usando `latest`):**
+  ```bash
+  python3 -m scripts.05_compare_adaptive --model latest --hands 20000
+  ```
+* **Probar usando el modelo `best`:**
+  ```bash
+  python3 -m scripts.05_compare_adaptive --model best --hands 20000
+  ```
+* **Ajustar la ventana de memoria y la fuerza de explotación:**
+  ```bash
+  python3 -m scripts.05_compare_adaptive --model latest --hands 20000 --window 100 --strength 0.35
+  ```
+* **Ejecutar usando GPU (CUDA):**
+  ```bash
+  python3 -m scripts.05_compare_adaptive --model latest --hands 20000 --device cuda
+  ```
+
+---
+
+## 8. Cómo usar el agente NFSP y el adaptativo
+
+Ambos agentes son compatibles directamente con el entorno de RLCard (`make_env()`). La función `load_nfsp_agent` carga el modelo liviano y adapta los pesos automáticamente al dispositivo disponible (GPU o CPU).
+
+### Uso básico del NFSP Puro y del NFSP Adaptativo
+
+```python
+from src.agents.nfsp_agent import load_nfsp_agent
+from src.agents.adaptive_nfsp import AdaptiveNFSPAgent
+
+base_nfsp = load_nfsp_agent("models/nfsp/nfsp_latest_deploy.pt")
+adaptive_nfsp = AdaptiveNFSPAgent(base_nfsp, window=100, exploit_strength=0.35)
+
+# Importante: reinicia la memoria cada vez que cambies de rival
+adaptive_nfsp.reset_memory()
+
+# ... correr tournament(env, 5000) ...
+
+# Al terminar, puedes imprimir qué perfil detectó del oponente (buenísimo para la presentación)
+print(adaptive_nfsp.get_opponent_profile())
+```
+
+### Ejemplo completo conectado al entorno
 
 ```python
 from src.env_setup import make_env
 from src.agents.nfsp_agent import load_nfsp_agent
+from src.agents.adaptive_nfsp import AdaptiveNFSPAgent
 
 # 1. Crear el entorno de Texas Hold'em
 env = make_env()
 
-# 2. Cargar el agente NFSP entrenado
-nfsp_agent = load_nfsp_agent("models/nfsp/nfsp_best_deploy.pt")
-# Si prefieres forzar CPU explícitamente:
-# nfsp_agent = load_nfsp_agent("models/nfsp/nfsp_best_deploy.pt", device="cpu")
+# 2. Cargar el modelo liviano (puedes pasar device="cpu" para forzar CPU)
+base_nfsp = load_nfsp_agent("models/nfsp/nfsp_latest_deploy.pt", device="cpu")
 
-# 3. Conectar al entorno frente a otro agente (ej. Agente Monte Carlo)
-env.set_agents([nfsp_agent, otro_agente])
+# 3. (Opcional) Envolverlo con memoria promedio del rival
+adaptive_nfsp = AdaptiveNFSPAgent(base_nfsp, window=100, exploit_strength=0.35)
+adaptive_nfsp.reset_memory()
 
-# 4. Ejecutar una mano de evaluación (usa política promedio / equilibrio de Nash)
+# 4. Conectar al entorno frente a otro agente (ej. Monte Carlo o Random)
+env.set_agents([adaptive_nfsp, otro_agente])
+
+# 5. Ejecutar una mano de evaluación
 trajectories, payoffs = env.run(is_training=False)
 ```
 
 ---
 
-## 7. Notas importantes para el equipo
+## 9. Notas importantes para el equipo
 
 * **Consistencia en `config.py`:** cualquier cambio en la variante de póker (`no-limit-holdem` vs `limit-holdem`) o en la arquitectura del modelo debe mantenerse sincronizado en `config.py`.
+* **No subir checkpoints pesados:** los archivos `*_ckpt.pt` contienen los buffers completos de entrenamiento y superan el límite recomendado de GitHub; sube únicamente los modelos `*_deploy.pt`.

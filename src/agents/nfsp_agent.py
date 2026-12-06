@@ -200,17 +200,33 @@ def save_nfsp_deploy(agent, directory: str, filename: str = "nfsp_best_deploy.pt
 
 
 def load_nfsp_agent(filepath: str, device=None, apply_config: bool = False):
-    """Carga un agente NFSP (liviano o completo) y activa el wrapper de 116 features si aplica."""
-    device = device or config.DEVICE
-    raw_ckpt = torch.load(filepath, map_location=device, weights_only=False)
+    """Carga un agente NFSP (liviano o completo) y fuerza los pesos al dispositivo destino."""
+    target_device = torch.device(device or config.DEVICE)
+    raw_ckpt = torch.load(filepath, map_location=target_device, weights_only=False)
     ckpt = dict(raw_ckpt)
     state_version = ckpt.pop("poker_state_version", None)
 
+    # Sobrescribir el dispositivo guardado en el checkpoint antes de reconstruir las redes
+    ckpt["device"] = target_device
+    if isinstance(ckpt.get("rl_agent"), dict):
+        rl_ckpt = dict(ckpt["rl_agent"])
+        rl_ckpt["device"] = target_device
+        ckpt["rl_agent"] = rl_ckpt
+
     nfsp = NFSPAgent.from_checkpoint(ckpt)
-    if hasattr(nfsp, "set_device"):
-        nfsp.set_device(device)
-    else:
-        nfsp.device = device
+    nfsp.device = target_device
+    if hasattr(nfsp, "policy_network"):
+        nfsp.policy_network.to(target_device)
+
+    if hasattr(nfsp, "_rl_agent") and nfsp._rl_agent is not None:
+        rl = nfsp._rl_agent
+        rl.device = target_device
+        for est_name in ("q_estimator", "target_estimator"):
+            est = getattr(rl, est_name, None)
+            if est is not None:
+                est.device = target_device
+                if hasattr(est, "qnet"):
+                    est.qnet.to(target_device)
 
     if apply_config:
         cfg = config.NFSP_CONFIG
