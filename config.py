@@ -13,10 +13,10 @@ DEVICE = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 # --- Hiperparámetros de entrenamiento NFSP ---
 NFSP_CONFIG = {
     "num_episodes": None,                  # None = INFINITO (solo para cuando presiones Ctrl+C)
-    "evaluate_every": 25_000,              # Checkpoint + gráfico cada 25k manos
+    "evaluate_every": 100_000,              # Checkpoint + gráfico cada 100k manos
     "evaluate_num": 5_000,                 # Manos por evaluación (curva limpia)
-    "hidden_layers_sizes": [256, 256],     # Red SL (misma forma -> compatible con tu --resume)
-    "q_mlp_layers": [256, 256],            # Red RL
+    "hidden_layers_sizes": [512, 256],     # Red SL (misma forma -> compatible con tu --resume)
+    "q_mlp_layers": [512, 256],            # Red RL
     "reservoir_buffer_capacity": 300_000,  # Seguro para 16 GB de RAM
     "q_replay_memory_size": 300_000,
     "min_buffer_size_to_learn": 2_000,

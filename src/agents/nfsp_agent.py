@@ -1,17 +1,140 @@
 import os
+import numpy as np
 import torch
 from rlcard.agents import NFSPAgent
 import config
 
+# Mapa determinista de las 52 cartas de RLCard (ej. 'SA', 'HT', 'D2', 'CK') -> índice 0..51
+_SUITS = "SHDC"
+_RANKS = "A23456789TJQK"
+CARD_TO_IDX = {
+    s + r: i
+    for i, (s, r) in enumerate((s, r) for s in _SUITS for r in _RANKS)
+}
 
-def create_nfsp_agent(env, device=None) -> NFSPAgent:
-    """Inicializa un agente NFSP con los hiperparámetros definidos en config.py."""
+# 52 (privadas) + 52 (comunitarias) + 4 (ronda) + 8 (fichas/pozo normalizados) = 116
+RICH_OBS_DIM = 116
+STATE_VERSION = "rich_v1"
+
+
+def extract_rich_obs(state: dict) -> np.ndarray:
+    """Construye un vector de 116 features en [0, 1] separando cartas privadas y comunitarias."""
+    obs = np.zeros(RICH_OBS_DIM, dtype=np.float32)
+    raw = state.get("raw_obs", {})
+
+    # 1. Cartas privadas del agente (0..51)
+    for card in raw.get("hand", []):
+        key = card.get_index() if hasattr(card, "get_index") else str(card)
+        idx = CARD_TO_IDX.get(key)
+        if idx is not None:
+            obs[idx] = 1.0
+
+    # 2. Cartas comunitarias en la mesa (52..103)
+    public_cards = raw.get("public_cards", [])
+    for card in public_cards:
+        key = card.get_index() if hasattr(card, "get_index") else str(card)
+        idx = CARD_TO_IDX.get(key)
+        if idx is not None:
+            obs[52 + idx] = 1.0
+
+    # 3. Ronda actual en one-hot (104..107: Pre-flop, Flop, Turn, River)
+    n_pub = len(public_cards)
+    if n_pub == 0:
+        obs[104] = 1.0
+    elif n_pub == 3:
+        obs[105] = 1.0
+    elif n_pub == 4:
+        obs[106] = 1.0
+    else:
+        obs[107] = 1.0
+
+    # 4. Contexto de apuestas normalizado a [0, 1] (108..115)
+    my_chips = float(raw.get("my_chips", 0.0))
+    all_chips = raw.get("all_chips")
+    if all_chips:
+        pot = float(sum(all_chips))
+        opp_chips = max(0.0, pot - my_chips)
+    else:
+        pot = my_chips * 2.0
+        opp_chips = my_chips
+
+    to_call = max(0.0, opp_chips - my_chips)
+    pot_odds = to_call / (pot + to_call) if (pot + to_call) > 0.0 else 0.0
+
+    obs[108] = min(my_chips / 100.0, 1.0)
+    obs[109] = min(opp_chips / 100.0, 1.0)
+    obs[110] = min(pot / 200.0, 1.0)
+    obs[111] = min(to_call / 100.0, 1.0)
+    obs[112] = pot_odds
+    obs[113] = max(0.0, 1.0 - my_chips / 100.0)
+    obs[114] = max(0.0, 1.0 - opp_chips / 100.0)
+    obs[115] = 1.0 if to_call > 0.0 else 0.0
+
+    return obs
+
+
+class PokerNFSPAgent:
+    """Wrapper transparente sobre NFSPAgent que inyecta el estado de 116 features."""
+
+    def __init__(self, nfsp_agent: NFSPAgent):
+        self.agent = nfsp_agent
+        self.use_raw = False
+        self.state_version = STATE_VERSION
+
+    @property
+    def evaluate_with(self):
+        return self.agent.evaluate_with
+
+    @property
+    def device(self):
+        return self.agent.device
+
+    def set_device(self, device):
+        if hasattr(self.agent, "set_device"):
+            self.agent.set_device(device)
+        else:
+            self.agent.device = device
+
+    def _transform_state(self, state: dict) -> dict:
+        obs = state.get("_rich_obs")
+        if obs is None:
+            obs = extract_rich_obs(state)
+            state["_rich_obs"] = obs
+        return {**state, "obs": obs}
+
+    def sample_episode_policy(self):
+        self.agent.sample_episode_policy()
+
+    def step(self, state: dict):
+        return self.agent.step(self._transform_state(state))
+
+    def eval_step(self, state: dict):
+        return self.agent.eval_step(self._transform_state(state))
+
+    def feed(self, ts):
+        state, action, reward, next_state, done = ts
+        rich_ts = (
+            self._transform_state(state),
+            action,
+            reward,
+            self._transform_state(next_state),
+            done,
+        )
+        self.agent.feed(rich_ts)
+
+
+def _unwrap(agent) -> NFSPAgent:
+    return agent.agent if isinstance(agent, PokerNFSPAgent) else agent
+
+
+def create_nfsp_agent(env, device=None) -> PokerNFSPAgent:
+    """Inicializa un agente NFSP con estado enriquecido (116 features)."""
     device = device or config.DEVICE
     cfg = config.NFSP_CONFIG
 
-    agent = NFSPAgent(
+    nfsp = NFSPAgent(
         num_actions=env.num_actions,
-        state_shape=env.state_shape[0],
+        state_shape=[RICH_OBS_DIM],
         hidden_layers_sizes=cfg["hidden_layers_sizes"],
         reservoir_buffer_capacity=cfg["reservoir_buffer_capacity"],
         anticipatory_param=cfg["anticipatory_param"],
@@ -30,24 +153,29 @@ def create_nfsp_agent(env, device=None) -> NFSPAgent:
         evaluate_with="average_policy",
         device=device,
     )
-    return agent
+    return PokerNFSPAgent(nfsp)
 
 
-def save_nfsp_checkpoint(agent: NFSPAgent, directory: str, filename: str) -> str:
-    """Guarda el checkpoint COMPLETO (incluye memorias) para pausar y reanudar entrenamiento."""
+def save_nfsp_checkpoint(agent, directory: str, filename: str) -> str:
+    """Guarda el checkpoint COMPLETO (incluye memorias) para pausar y reanudar."""
     os.makedirs(directory, exist_ok=True)
-    agent.save_checkpoint(directory, filename=filename)
-    return os.path.join(directory, filename)
+    inner = _unwrap(agent)
+    ckpt = dict(inner.checkpoint_attributes())
+    if isinstance(agent, PokerNFSPAgent):
+        ckpt["poker_state_version"] = STATE_VERSION
+    filepath = os.path.join(directory, filename)
+    torch.save(ckpt, filepath)
+    return filepath
 
 
-def save_nfsp_deploy(agent: NFSPAgent, directory: str, filename: str = "nfsp_best_deploy.pt") -> str:
-    """Guarda el modelo LIVIANO (solo pesos de redes, sin buffers).
-    Pesa pocos MB, ideal para subir a GitHub y que el equipo lo use en el torneo.
-    """
+def save_nfsp_deploy(agent, directory: str, filename: str = "nfsp_best_deploy.pt") -> str:
+    """Guarda el modelo LIVIANO (solo pesos de redes, sin buffers) para el equipo."""
     os.makedirs(directory, exist_ok=True)
-    ckpt = dict(agent.checkpoint_attributes())
+    inner = _unwrap(agent)
+    ckpt = dict(inner.checkpoint_attributes())
+    if isinstance(agent, PokerNFSPAgent):
+        ckpt["poker_state_version"] = STATE_VERSION
 
-    # Vaciamos los buffers con copia superficial para no duplicar uso de RAM
     if isinstance(ckpt.get("reservoir_buffer"), dict):
         rb = dict(ckpt["reservoir_buffer"])
         for key in ("data", "memory"):
@@ -71,23 +199,25 @@ def save_nfsp_deploy(agent: NFSPAgent, directory: str, filename: str = "nfsp_bes
     return filepath
 
 
-def load_nfsp_agent(filepath: str, device=None, apply_config: bool = False) -> NFSPAgent:
-    """Carga un agente NFSP (liviano o checkpoint completo) en GPU o CPU sin errores."""
+def load_nfsp_agent(filepath: str, device=None, apply_config: bool = False):
+    """Carga un agente NFSP (liviano o completo) y activa el wrapper de 116 features si aplica."""
     device = device or config.DEVICE
-    checkpoint = torch.load(filepath, map_location=device, weights_only=False)
-    agent = NFSPAgent.from_checkpoint(checkpoint)
-    if hasattr(agent, "set_device"):
-        agent.set_device(device)
-    else:
-        agent.device = device
+    raw_ckpt = torch.load(filepath, map_location=device, weights_only=False)
+    ckpt = dict(raw_ckpt)
+    state_version = ckpt.pop("poker_state_version", None)
 
-    # Al reanudar entrenamiento, re-aplicamos batch y frecuencia de config.py
+    nfsp = NFSPAgent.from_checkpoint(ckpt)
+    if hasattr(nfsp, "set_device"):
+        nfsp.set_device(device)
+    else:
+        nfsp.device = device
+
     if apply_config:
         cfg = config.NFSP_CONFIG
-        agent.train_every = cfg["train_every"]
-        agent.batch_size = cfg["batch_size"]
-        agent.min_buffer_size_to_learn = cfg["min_buffer_size_to_learn"]
-        rl = agent._rl_agent
+        nfsp.train_every = cfg["train_every"]
+        nfsp.batch_size = cfg["batch_size"]
+        nfsp.min_buffer_size_to_learn = cfg["min_buffer_size_to_learn"]
+        rl = nfsp._rl_agent
         rl.train_every = cfg["q_train_every"]
         rl.batch_size = cfg["q_batch_size"]
         rl.replay_memory_init_size = cfg["q_replay_memory_init_size"]
@@ -95,4 +225,6 @@ def load_nfsp_agent(filepath: str, device=None, apply_config: bool = False) -> N
         if hasattr(rl, "memory"):
             rl.memory.batch_size = cfg["q_batch_size"]
 
-    return agent
+    if state_version == STATE_VERSION:
+        return PokerNFSPAgent(nfsp)
+    return nfsp

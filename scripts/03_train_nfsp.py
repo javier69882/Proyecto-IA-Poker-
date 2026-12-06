@@ -26,6 +26,7 @@ from src.agents.nfsp_agent import (
 from src.utils.metrics import TrainingLogger
 
 torch.set_float32_matmul_precision("high")
+torch.set_num_threads(1)
 
 RE_RL_LOSS = re.compile(r"rl-loss:\s*([0-9.eE+-]+)")
 RE_SL_LOSS = re.compile(r"sl-loss:\s*([0-9.eE+-]+)")
@@ -104,18 +105,12 @@ def main():
 
     # Pausa segura: primer Ctrl+C pausa en el próximo checkpoint; segundo fuerza salida
     pause_requested = False
-
+    pause_notified = False
     def handle_sigint(signum, frame):
         nonlocal pause_requested
         if not pause_requested:
             pause_requested = True
-            tqdm.write(
-                f"\n{C.YELLOW}{C.BOLD}[PAUSA PROGRAMADA]{C.RESET} "
-                f"{C.YELLOW}Se detendrá limpiamente al completar el próximo checkpoint. "
-                f"(Presiona Ctrl+C otra vez solo para forzar salida inmediata).{C.RESET}"
-            )
         else:
-            tqdm.write(f"\n{C.RED}{C.BOLD}[SALIDA FORZADA]{C.RESET} {C.RED}Deteniendo inmediatamente...{C.RESET}")
             raise KeyboardInterrupt
 
     signal.signal(signal.SIGINT, handle_sigint)
@@ -141,6 +136,13 @@ def main():
 
     try:
         for episode in pbar:
+            if pause_requested and not pause_notified:
+                pause_notified = True
+                tqdm.write(
+                    f"\n{C.YELLOW}{C.BOLD}[PAUSA PROGRAMADA]{C.RESET} "
+                    f"{C.YELLOW}Se detendrá limpiamente al completar el próximo checkpoint. "
+                    f"(Presiona Ctrl+C otra vez solo para forzar salida inmediata).{C.RESET}"
+                )
             agent_0.sample_episode_policy()
             agent_1.sample_episode_policy()
 
