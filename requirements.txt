@@ -1,0 +1,7 @@
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch
+rlcard
+numpy>=1.24.0,<2.0.0
+matplotlib>=3.7.0
+treys>=0.1.8
+tqdm>=4.66.0
