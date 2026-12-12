@@ -93,7 +93,8 @@ Proyecto-IA-Poker-/
 │   ├── 02_test_mc.py              # Iteración 2: Prueba del Agente Monte Carlo vs rival aleatorio
 │   ├── 03_train_nfsp.py           # Iteración 3: Entrenamiento self-play del Agente NFSP
 │   ├── 04_tournament.py           # Iteración 4: Torneo NFSP vs Monte Carlo y generación de gráficos
-│   └── 05_compare_adaptive.py     # Iteración 5: Torneo H2H NFSP Adaptativo vs NFSP Puro
+│   ├── 05_compare_adaptive.py     # Iteración 5: Torneo H2H NFSP Adaptativo vs NFSP Puro
+│   └── 06_play_gui.py             # Interfaz gráfica para jugar o ver partidas de Poker
 ├── models/
 │   └── nfsp/
 │       ├── nfsp_best_deploy.pt    # Modelo liviano (mejor evaluación) — incluido en el repositorio
@@ -131,6 +132,14 @@ Ejecuta siempre los scripts desde la **carpeta raíz** del proyecto usando el fl
 5. **Iteración 5 — Ejecutar torneo de prueba H2H (NFSP Adaptativo vs NFSP Puro):**
    ```bash
    python3 -m scripts.05_compare_adaptive --model latest --hands 20000
+   ```
+6. **Iteración 6 — Jugar contra NFSP o visualizar una partida:**
+   ```bash
+   python3 -m scripts.06_play_gui --p0 human --p1 nfsp --model latest
+   ```
+   o
+   ```bash
+   python3 -m scripts.06_play_gui --p0 adaptive --p1 nfsp --model latest
    ```
 
 ---
