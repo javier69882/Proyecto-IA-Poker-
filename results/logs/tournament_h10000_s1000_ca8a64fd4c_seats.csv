@@ -1,0 +1,25 @@
+﻿agent_a,agent_b,seed,seat_a,agent,seat,decisions,decision_seconds,weak_raises,profile,action_0,action_1,action_2,action_3,action_4
+mc_pure,mc_bluff,42,0,mc_pure,0,5025,140.28376919987932,0,,2922,808,0,0,1295
+mc_pure,mc_bluff,42,0,mc_bluff,1,6320,189.5209559998657,2856,,939,397,2,3046,1936
+mc_pure,mc_bluff,42,1,mc_pure,1,5000,151.7970693000243,0,,2940,0,0,0,2060
+mc_pure,mc_bluff,42,1,mc_bluff,0,2060,67.18162089998805,0,,1018,1042,0,0,0
+mc_pure,nfsp,42,0,mc_pure,0,6008,137.02769279971108,0,,2120,2415,0,0,1473
+mc_pure,nfsp,42,0,nfsp,1,7805,4.1613191998476395,,,393,3711,135,1663,1903
+mc_pure,nfsp,42,1,mc_pure,1,5000,118.44060459996035,0,,2940,0,0,0,2060
+mc_pure,nfsp,42,1,nfsp,0,2060,1.231113300062134,,,2,2058,0,0,0
+mc_pure,adaptive,42,0,mc_pure,0,6028,137.83081260002655,0,,2186,2338,0,0,1504
+mc_pure,adaptive,42,0,adaptive,1,7821,4.907038499997725,,"{""hands_seen"": 4995, ""confidence"": 1.0, ""agg_rate"": 0.36, ""allin_rate"": 0.36, ""fold_to_bet_rate"": 0.56, ""fold_samples"": 100, ""archetype"": ""Agresivo / Maníaco""}",360,3744,148,1701,1868
+mc_pure,adaptive,42,1,mc_pure,1,5000,118.5943066000109,0,,2940,0,0,0,2060
+mc_pure,adaptive,42,1,adaptive,0,2060,1.357599099905201,,"{""hands_seen"": 2058, ""confidence"": 1.0, ""agg_rate"": 1.0, ""allin_rate"": 1.0, ""fold_to_bet_rate"": null, ""fold_samples"": 0, ""archetype"": ""Agresivo / Maníaco""}",1,2059,0,0,0
+mc_bluff,nfsp,42,0,mc_bluff,0,9593,241.84019760011506,5429,,1001,1553,3555,1054,2430
+mc_bluff,nfsp,42,0,nfsp,1,13258,7.020483999778662,,,458,5129,2782,2846,2043
+mc_bluff,nfsp,42,1,mc_bluff,1,14778,362.75147230010043,8455,,358,2580,4224,3629,3987
+mc_bluff,nfsp,42,1,nfsp,0,14377,8.131027800245647,,,97,9006,4666,531,77
+mc_bluff,adaptive,42,0,mc_bluff,0,9866,244.6493119001716,5338,,1010,1696,3517,1086,2557
+mc_bluff,adaptive,42,0,adaptive,1,13827,8.524211700096203,,"{""hands_seen"": 4995, ""confidence"": 1.0, ""agg_rate"": 0.52, ""allin_rate"": 0.5, ""fold_to_bet_rate"": 0.0, ""fold_samples"": 100, ""archetype"": ""Agresivo / Maníaco""}",291,6223,2638,2751,1924
+mc_bluff,adaptive,42,1,mc_bluff,1,14480,340.29292569985773,7773,,383,2902,3706,3588,3901
+mc_bluff,adaptive,42,1,adaptive,0,14057,9.06685399966591,,"{""hands_seen"": 4997, ""confidence"": 1.0, ""agg_rate"": 1.0, ""allin_rate"": 0.8, ""fold_to_bet_rate"": 0.07, ""fold_samples"": 100, ""archetype"": ""Agresivo / Maníaco""}",76,9404,3976,537,64
+nfsp,adaptive,42,0,nfsp,0,13820,5.000775699812948,,,22,10135,2607,956,100
+nfsp,adaptive,42,0,adaptive,1,16284,7.038282100300421,,"{""hands_seen"": 4998, ""confidence"": 1.0, ""agg_rate"": 0.31, ""allin_rate"": 0.0, ""fold_to_bet_rate"": 0.01, ""fold_samples"": 100, ""archetype"": ""Calling Station""}",317,7370,3372,3108,2117
+nfsp,adaptive,42,1,nfsp,1,15921,4.341896799967799,,,376,7207,3294,2949,2095
+nfsp,adaptive,42,1,adaptive,0,13396,4.4453565000221715,,"{""hands_seen"": 4643, ""confidence"": 1.0, ""agg_rate"": 0.9, ""allin_rate"": 0.44, ""fold_to_bet_rate"": 0.01, ""fold_samples"": 100, ""archetype"": ""Agresivo / Maníaco""}",14,10132,2189,991,70

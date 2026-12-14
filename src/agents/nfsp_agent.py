@@ -211,6 +211,13 @@ def load_nfsp_agent(filepath: str, device=None, apply_config: bool = False):
     if isinstance(ckpt.get("rl_agent"), dict):
         rl_ckpt = dict(ckpt["rl_agent"])
         rl_ckpt["device"] = target_device
+        # RLCard reconstruye los estimadores usando su propio device guardado.
+        # map_location mueve los tensores, pero no cambia este metadato.
+        for est_name in ("q_estimator", "target_estimator"):
+            if isinstance(rl_ckpt.get(est_name), dict):
+                est_ckpt = dict(rl_ckpt[est_name])
+                est_ckpt["device"] = target_device
+                rl_ckpt[est_name] = est_ckpt
         ckpt["rl_agent"] = rl_ckpt
 
     nfsp = NFSPAgent.from_checkpoint(ckpt)

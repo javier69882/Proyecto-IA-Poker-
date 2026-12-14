@@ -1,0 +1,25 @@
+{
+  "hands": 10000,
+  "simulations": 1000,
+  "seeds": [
+    42
+  ],
+  "seed": null,
+  "model": "latest",
+  "device": "cpu",
+  "win_threshold": 0.5,
+  "fold_equity": 0.1,
+  "window": 100,
+  "strength": 0.35,
+  "agents": [
+    "mc_pure",
+    "mc_bluff",
+    "nfsp",
+    "adaptive"
+  ],
+  "no_plot": false,
+  "model_path": "C:\\Users\\diego\\Codigo\\Proyecto-IA-Poker-\\models\\nfsp\\nfsp_latest_deploy.pt",
+  "model_sha256": "966ef90a93c9126b78bc6b0ab4fc6323e4123a2ca7601b998ff898352d439cf0",
+  "complete": true,
+  "elapsed_seconds": 2371.8579021000005
+}
